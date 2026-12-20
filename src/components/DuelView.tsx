@@ -3,6 +3,7 @@ import { Bookmark, Trash2, ArrowRight, LayoutPanelTop } from 'lucide-react';
 import {
   DerivedTeamMetrics,
   MatchResult,
+  RecentMatch,
   SavedComparison,
   Team,
 } from '../types/football';
@@ -40,27 +41,69 @@ interface ComparisonMetricRow {
   maxScale: number;
 }
 
-const FormSequence: React.FC<{ form: MatchResult[] }> = ({ form }) => (
-  <div className="inline-flex items-center gap-1" aria-label={`Forme récente : ${form.join(', ')}`}>
-    {form.map((res, idx) => {
-      const style =
-        res === 'V'
-          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-          : res === 'N'
-          ? 'bg-amber-50 text-amber-800 border-amber-200'
-          : 'bg-red-50 text-red-800 border-red-200';
-      return (
-        <span
-          key={idx}
-          className={`w-6 h-6 inline-flex items-center justify-center text-[11px] font-mono font-semibold border rounded ${style}`}
-          title={res === 'V' ? 'Victoire' : res === 'N' ? 'Match nul' : 'Défaite'}
-        >
-          {res}
+const FormSequence: React.FC<{
+  form: MatchResult[];
+  recentMatches?: RecentMatch[];
+}> = ({ form, recentMatches }) => {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const activeMatch =
+    hoveredIdx !== null && recentMatches && recentMatches[hoveredIdx]
+      ? recentMatches[hoveredIdx]
+      : null;
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <div
+        className="inline-flex items-center gap-1"
+        aria-label={`Forme récente : ${form.join(', ')}`}
+      >
+        {form.map((res, idx) => {
+          const match = recentMatches?.[idx];
+          const style =
+            res === 'V'
+              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+              : res === 'N'
+              ? 'bg-amber-50 text-amber-800 border-amber-200'
+              : 'bg-red-50 text-red-800 border-red-200';
+          const tooltip = match
+            ? `${match.date} · ${match.venue}. vs ${match.opponent} (${match.score})`
+            : res === 'V'
+            ? 'Victoire'
+            : res === 'N'
+            ? 'Match nul'
+            : 'Défaite';
+
+          return (
+            <button
+              key={idx}
+              type="button"
+              onMouseEnter={() => setHoveredIdx(idx)}
+              onMouseLeave={() => setHoveredIdx(null)}
+              onFocus={() => setHoveredIdx(idx)}
+              onBlur={() => setHoveredIdx(null)}
+              onClick={() => setHoveredIdx((prev) => (prev === idx ? null : idx))}
+              className={`w-6 h-6 inline-flex items-center justify-center text-[11px] font-mono font-semibold border rounded cursor-default transition-transform ${style} ${
+                hoveredIdx === idx && match ? 'ring-2 ring-slate-900/20' : ''
+              }`}
+              title={tooltip}
+            >
+              {res}
+            </button>
+          );
+        })}
+      </div>
+      {activeMatch ? (
+        <span className="text-[11px] text-slate-600 font-mono tabular-nums">
+          {activeMatch.date} · {activeMatch.venue}. vs {activeMatch.opponent} ({activeMatch.score})
         </span>
-      );
-    })}
-  </div>
-);
+      ) : recentMatches && recentMatches.length > 0 ? (
+        <span className="text-[11px] text-slate-400">
+          Survolez un match pour voir le score
+        </span>
+      ) : null}
+    </div>
+  );
+};
 
 export const DuelView: React.FC<DuelViewProps> = ({
   teamA,
@@ -262,9 +305,9 @@ export const DuelView: React.FC<DuelViewProps> = ({
                 </p>
               </div>
             </div>
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-xs text-slate-500">5 derniers matchs</span>
-              <FormSequence form={teamA.form} />
+            <div className="flex items-start justify-between gap-2 pt-1">
+              <span className="text-xs text-slate-500 pt-1">5 derniers matchs</span>
+              <FormSequence form={teamA.form} recentMatches={teamA.recentMatches} />
             </div>
           </div>
 
@@ -297,9 +340,9 @@ export const DuelView: React.FC<DuelViewProps> = ({
                 </p>
               </div>
             </div>
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-xs text-slate-500">5 derniers matchs</span>
-              <FormSequence form={teamB.form} />
+            <div className="flex items-start justify-between gap-2 pt-1">
+              <span className="text-xs text-slate-500 pt-1">5 derniers matchs</span>
+              <FormSequence form={teamB.form} recentMatches={teamB.recentMatches} />
             </div>
           </div>
         </div>

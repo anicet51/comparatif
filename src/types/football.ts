@@ -11,6 +11,14 @@ export interface SplitStats {
   goalsAgainst: number;
 }
 
+export interface RecentMatch {
+  date: string;
+  opponent: string;
+  score: string;
+  venue: 'Dom' | 'Ext';
+  result: MatchResult;
+}
+
 export interface Team {
   id: string;
   name: string;
@@ -30,6 +38,7 @@ export interface Team {
   cleanSheets: number;
   failedToScore: number;
   form: MatchResult[]; // Most recent last (5 matches)
+  recentMatches?: RecentMatch[];
   home: SplitStats;
   away: SplitStats;
   logoDataUrl?: string;

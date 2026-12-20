@@ -28,7 +28,8 @@ import { StandingsView } from './components/StandingsView';
 import { DataEditorView } from './components/DataEditorView';
 import { TeamSelectorBar } from './components/TeamSelectorBar';
 
-const STORAGE_TEAMS_KEY = 'wv_scout_teams_v1';
+const STORAGE_TEAMS_KEY = 'wv_scout_teams_v2';
+const LEGACY_STORAGE_TEAMS_KEY = 'wv_scout_teams_v1';
 const STORAGE_SAVED_KEY = 'wv_scout_saved_v1';
 
 const NAV_ITEMS: { id: AppView; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -42,10 +43,33 @@ const NAV_ITEMS: { id: AppView; label: string; icon: React.ComponentType<{ class
 export default function App() {
   const [teams, setTeams] = useState<Team[]>(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_TEAMS_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
+      const rawV2 = localStorage.getItem(STORAGE_TEAMS_KEY);
+      if (rawV2) {
+        const parsed = JSON.parse(rawV2);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+
+      // Migrate v1 user edits/logos while applying verified Comines A & B 5-match records
+      const rawV1 = localStorage.getItem(LEGACY_STORAGE_TEAMS_KEY);
+      if (rawV1) {
+        const parsedV1 = JSON.parse(rawV1) as Team[];
+        if (Array.isArray(parsedV1) && parsedV1.length > 0) {
+          const verifiedIds = new Set(['p2b-comines-a', 'p4d-comines-b']);
+          return parsedV1.map((stored) => {
+            if (!verifiedIds.has(stored.id)) return stored;
+            const fresh = INITIAL_TEAMS.find((t) => t.id === stored.id);
+            if (!fresh) return stored;
+            return {
+              ...stored,
+              stadium:
+                stored.stadium === 'Stade Rémy Vandeweghe'
+                  ? fresh.stadium
+                  : stored.stadium,
+              form: fresh.form,
+              recentMatches: fresh.recentMatches,
+            };
+          });
+        }
       }
     } catch {
       // Fallback to default dataset
@@ -179,7 +203,8 @@ export default function App() {
     setTeamAId('p2b-poperinge');
     setTeamBId('p4d-hollebeke');
     localStorage.removeItem(STORAGE_TEAMS_KEY);
-    showToast('Données West-Vlaanderen 2025–2026 réinitialisées.');
+    localStorage.removeItem(LEGACY_STORAGE_TEAMS_KEY);
+    showToast('Données West-Vlaanderen réinitialisées.');
   };
 
   const handleExportCsv = () => {

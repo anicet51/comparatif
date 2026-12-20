@@ -130,7 +130,7 @@ export const DataEditorView: React.FC<DataEditorViewProps> = ({
     const next = cycle[(cycle.indexOf(current) + 1) % cycle.length];
     const nextForm = [...draft.form];
     nextForm[index] = next;
-    setDraft({ ...draft, form: nextForm });
+    setDraft({ ...draft, form: nextForm, recentMatches: undefined });
   };
 
   const handleSaveDraft = (e: React.FormEvent) => {
