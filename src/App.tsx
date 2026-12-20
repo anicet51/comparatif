@@ -41,12 +41,50 @@ const NAV_ITEMS: { id: AppView; label: string; icon: React.ComponentType<{ class
 ];
 
 export default function App() {
+  const [published, setPublished] = useState<Team[] | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    fetch('./clubs-data.json', { cache: 'no-cache', signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        const list = data?.teams;
+        if (!Array.isArray(list) || list.length < 2 ||
+            !list.every(t => t?.id && t.name && t.home && t.away && Array.isArray(t.form))) {
+          throw new Error('Données clubs indisponibles');
+        }
+        setPublished(list);
+      })
+      .catch(() => setPublished(INITIAL_TEAMS))
+      .finally(() => window.clearTimeout(timeout));
+    return () => { window.clearTimeout(timeout); controller.abort(); };
+  }, []);
+
+  return published ? <Scout published={published} /> : <p>Chargement des clubs…</p>;
+}
+
+const OVERRIDES_KEY = 'wv_scout_edits_v3';
+
+function changes(rows: Team[], base: Team[]) {
+  return rows.filter(row => JSON.stringify(row) !== JSON.stringify(base.find(t => t.id === row.id)));
+}
+
+function mergeTeams(base: Team[], edits: Team[]) {
+  const byId = new Map(base.map(t => [t.id, t]));
+  for (const team of edits) byId.set(team.id, team);
+  return Array.from(byId.values());
+}
+
+function Scout({ published }: { published: Team[] }) {
   const [teams, setTeams] = useState<Team[]>(() => {
     try {
+      const edits = localStorage.getItem(OVERRIDES_KEY);
+      if (edits) return mergeTeams(published, JSON.parse(edits));
       const rawV2 = localStorage.getItem(STORAGE_TEAMS_KEY);
       if (rawV2) {
         const parsed = JSON.parse(rawV2);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) return mergeTeams(published, changes(parsed, INITIAL_TEAMS));
       }
 
       // Migrate v1 user edits/logos while applying verified Comines A & B 5-match records
@@ -55,7 +93,7 @@ export default function App() {
         const parsedV1 = JSON.parse(rawV1) as Team[];
         if (Array.isArray(parsedV1) && parsedV1.length > 0) {
           const verifiedIds = new Set(['p2b-comines-a', 'p4d-comines-b']);
-          return parsedV1.map((stored) => {
+          return mergeTeams(published, changes(parsedV1.map((stored) => {
             if (!verifiedIds.has(stored.id)) return stored;
             const fresh = INITIAL_TEAMS.find((t) => t.id === stored.id);
             if (!fresh) return stored;
@@ -68,13 +106,13 @@ export default function App() {
               form: fresh.form,
               recentMatches: fresh.recentMatches,
             };
-          });
+          }), INITIAL_TEAMS));
         }
       }
     } catch {
       // Fallback to default dataset
     }
-    return INITIAL_TEAMS;
+    return published;
   });
 
   const [savedComparisons, setSavedComparisons] = useState<SavedComparison[]>(() => {
@@ -105,11 +143,11 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_TEAMS_KEY, JSON.stringify(teams));
+      localStorage.setItem(OVERRIDES_KEY, JSON.stringify(changes(teams, published)));
     } catch {
       // Ignore storage quota errors
     }
-  }, [teams]);
+  }, [teams, published]);
 
   useEffect(() => {
     try {
@@ -199,7 +237,8 @@ export default function App() {
   };
 
   const handleResetAll = () => {
-    setTeams(INITIAL_TEAMS);
+    setTeams(published);
+    localStorage.removeItem(OVERRIDES_KEY);
     setTeamAId('p2b-poperinge');
     setTeamBId('p4d-hollebeke');
     localStorage.removeItem(STORAGE_TEAMS_KEY);
