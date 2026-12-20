@@ -72,7 +72,10 @@ function changes(rows: Team[], base: Team[]) {
 
 function mergeTeams(base: Team[], edits: Team[]) {
   const byId = new Map(base.map(t => [t.id, t]));
-  for (const team of edits) byId.set(team.id, team);
+  for (const team of edits) {
+    const logo = byId.get(team.id)?.logoDataUrl;
+    byId.set(team.id, logo && !team.logoDataUrl ? { ...team, logoDataUrl: logo } : team);
+  }
   return Array.from(byId.values());
 }
 
